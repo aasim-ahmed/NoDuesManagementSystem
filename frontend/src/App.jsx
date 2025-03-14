@@ -4,7 +4,7 @@ import Navbar from './Components/Navbar/Navbar.jsx';
 import Home from "./Components/Pages/Home.jsx";
 import About from "./Components/Pages/About.jsx";
 import Services from "./Components/Pages/Services.jsx";
-import Footer from "./components/Footer/Footer.jsx";
+import Footer from "./Components/Footer/Footer.jsx";
 import LoginasFaculty from "./Components/Auth/Faculty/LoginasFaculty.jsx";
 import LoginasStudent from "./Components/Auth/Student/LoginasStudent.jsx";
 import LoginasHod from "./Components/Auth/Hod/LoginasHod.jsx";
