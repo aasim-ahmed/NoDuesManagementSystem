@@ -17,7 +17,6 @@ export default function LoginAsHod() {
   const [success, setSuccess] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  // Check for successful registration message
   useEffect(() => {
     if (location.state?.registrationSuccess) {
       setSuccess('Registration successful! Please login with your credentials.');

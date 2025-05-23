@@ -58,7 +58,6 @@ export default function RegisterAsHod() {
     setIsLoading(true);
     setError('');
     
-    // Perform validation
     if (formData.password !== formData.confirmPassword) {
       setError("Passwords don't match");
       setIsLoading(false);
