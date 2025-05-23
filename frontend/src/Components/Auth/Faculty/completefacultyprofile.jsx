@@ -43,7 +43,6 @@ export default function CompleteFacultyProfile() {
         setCompletionPercentage(percentage);
     }, [completionStatus]);
 
-    // Fetch profile data and teaching details
     useEffect(() => {
         const fetchProfileData = async () => {
             try {
