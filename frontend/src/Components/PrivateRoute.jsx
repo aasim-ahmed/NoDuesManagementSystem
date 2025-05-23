@@ -9,12 +9,10 @@ const PrivateRoute = ({ children, allowedUserTypes = [] }) => {
   const facultyToken = localStorage.getItem('facultyToken');
   const hodToken = localStorage.getItem('hodToken');
   
-  // Consider authenticated if any token exists
   const isAuthenticated = studentToken || facultyToken || hodToken;
   
   const userType = localStorage.getItem('userType');
   
-  // If no token exists, redirect to login
   if (!isAuthenticated) {
     return <Navigate to="/" state={{ from: location }} replace />;
   }

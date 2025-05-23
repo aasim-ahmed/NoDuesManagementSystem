@@ -8,7 +8,6 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-gray-50 pt-16">
-      {/* Hero section */}
       <div className="relative h-screen md:h-[600px] overflow-hidden">
         <div 
           className="absolute inset-0 w-full h-full bg-cover bg-center" 
