@@ -13,7 +13,6 @@ const FacultyApproval = () => {
       try {
         setIsLoading(true);
         
-        // 1. Get faculty data from localStorage
         const facultyDataString = localStorage.getItem("facultyData");
         // Fix: Parse the JSON data and ensure it's an array
         const facultyData = JSON.parse(facultyDataString);
