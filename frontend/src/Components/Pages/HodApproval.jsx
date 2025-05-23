@@ -9,7 +9,6 @@ const HodApproval = () => {
   const [hodBranch, setHodBranch] = useState('');
 
   useEffect(() => {
-    // Get HOD branch from localStorage
     try {
       const hodDataString = localStorage.getItem('hodData');
       if (hodDataString) {
