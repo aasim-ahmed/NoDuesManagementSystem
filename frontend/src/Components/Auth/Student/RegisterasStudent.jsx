@@ -50,7 +50,6 @@ export default function RegisterasStudent() {
     };
     setFormData(newFormData);
 
-    // Clear error when user types
     const newErrors = { ...errors };
     if (errors[name]) {
       newErrors[name] = '';
