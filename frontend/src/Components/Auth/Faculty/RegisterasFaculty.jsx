@@ -19,7 +19,6 @@ export default function RegisterAsFaculty() {
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Handle input changes with real-time password validation
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
     const newFormData = {
