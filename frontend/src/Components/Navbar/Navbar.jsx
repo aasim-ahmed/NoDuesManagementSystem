@@ -16,7 +16,6 @@ export default function Navbar() {
   const loginRef = useRef(null);
   const profileRef = useRef(null);
 
-  // Function to check authentication status
   const checkUserAuthentication = () => {
     // Check user tokens
     const studentToken = localStorage.getItem('studentToken');
