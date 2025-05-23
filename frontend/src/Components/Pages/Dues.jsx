@@ -10,7 +10,6 @@ const StudentDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [studentData, setStudentData] = useState(null);
 
-  // Submission types with their icons and styles
   const submissionTypes = [
     {
       key: 'assignment',
