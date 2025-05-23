@@ -25,7 +25,6 @@ export default function LoginAsStudent() {
     setShowPassword(!showPassword);
   };
 
-  // Handle navigation to registration page
   const navigateToRegistration = () => {
     navigate("/registerasstudent");
   };
