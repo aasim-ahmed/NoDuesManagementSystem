@@ -2,16 +2,20 @@ import React, { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { useSelector } from 'react-redux'; // ✅ import
 
 export default function LoginAsStudent() {
   const [formData, setFormData] = useState({
     rollNumber: '',
     password: ''
   });
+
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+
+  const baseUrl = useSelector((state) => state.api.baseUrl); // ✅ get baseUrl from Redux
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -33,29 +37,23 @@ export default function LoginAsStudent() {
     e.preventDefault();
     setIsLoading(true);
     setError('');
-    
+
     try {
-      const response = await axios.post("http://localhost:5500/Student/login", formData);
-      
+      const response = await axios.post(`${baseUrl}Student/login`, formData); // ✅ dynamic URL
+
       if (response.status === 200) {
         const { token, user } = response.data;
-        
-        
+
         localStorage.setItem('studentToken', token);
-        localStorage.setItem('studentData', JSON.stringify((user)));
-        localStorage.setItem('userType','student');
+        localStorage.setItem('studentData', JSON.stringify(user));
+        localStorage.setItem('userType', 'student');
         window.dispatchEvent(new Event('storage'));
-        
-        
+
         navigate('/dues');
       }
     } catch (error) {
       console.error("Login failed", error.response?.data || error.message);
-      
-      
       setError(error.response?.data?.error || 'Failed to login. Please try again later.');
-      
-     
       setIsLoading(false);
     }
   };
@@ -67,13 +65,13 @@ export default function LoginAsStudent() {
           <h1 className="text-2xl font-bold text-gray-900">Student Login</h1>
           <p className="mt-2 text-gray-600">Enter your roll number and password</p>
         </div>
-        
+
         {error && (
           <div className="p-3 text-sm text-red-700 bg-red-100 rounded-md">
             {error}
           </div>
         )}
-        
+
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
           <div className="space-y-4">
             <div>
@@ -91,7 +89,7 @@ export default function LoginAsStudent() {
                 placeholder="Enter your roll number"
               />
             </div>
-            
+
             <div>
               <label htmlFor="password" className="block text-sm font-medium text-gray-700">
                 Password
