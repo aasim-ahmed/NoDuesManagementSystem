@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { useSelector } from 'react-redux'; // ✅ import
 
 export default function LoginAsFaculty() {
   const [formData, setFormData] = useState({
@@ -13,6 +14,8 @@ export default function LoginAsFaculty() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
+  const baseUrl = useSelector((state) => state.api.baseUrl); // ✅ get baseUrl from Redux
+  
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -53,7 +56,7 @@ export default function LoginAsFaculty() {
     // Submit form data
     setIsSubmitting(true);
     try {
-      const response = await axios.post("http://localhost:5500/Faculty/login", formData);
+      const response = await axios.post(`${baseUrl}Faculty/login`, formData);
       
       if (response.status === 200) {
         // Store token in local storage
