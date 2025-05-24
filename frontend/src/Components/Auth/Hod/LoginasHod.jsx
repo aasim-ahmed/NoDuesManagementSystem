@@ -3,6 +3,8 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { ToastContainer, toast } from 'react-toastify';
+import { useSelector } from 'react-redux'; // ✅ import
+
 
 export default function LoginAsHod() {
   const navigate = useNavigate();
@@ -16,6 +18,8 @@ export default function LoginAsHod() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+    const baseUrl = useSelector((state) => state.api.baseUrl); // ✅ get baseUrl from Redux
+  
 
   useEffect(() => {
     if (location.state?.registrationSuccess) {
@@ -48,7 +52,7 @@ export default function LoginAsHod() {
     setSuccess('');
 
     try {
-      const response = await axios.post("http://localhost:5500/Hod/login", formData);
+      const response = await axios.post(`${baseUrl}Hod/login`, formData);
       
       // Check if we have the token and user data in the response
       if (response.data && response.data.token && response.data.user) {
