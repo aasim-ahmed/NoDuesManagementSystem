@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import { useSelector } from 'react-redux'; // ✅ import
+
 
 export default function RegisterAsFaculty() {
   const [formData, setFormData] = useState({
@@ -18,6 +20,8 @@ export default function RegisterAsFaculty() {
   const navigate = useNavigate();
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const baseUrl = useSelector((state) => state.api.baseUrl); // ✅ get baseUrl from Redux
+  
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -77,7 +81,7 @@ export default function RegisterAsFaculty() {
     
     setIsSubmitting(true);
     try {
-      const response = await axios.post("http://localhost:5500/Faculty/register", formData);
+      const response = await axios.post(`${baseUrl}Faculty/register`, formData);
       
       if (response.status === 201 || response.status === 200) {
         const { token, faculty } = response.data;
