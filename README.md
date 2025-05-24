@@ -67,8 +67,8 @@ Clone the repository
 bash
 Copy
 Edit
-git clone https://github.com/your-username/no-dues-management.git
-cd no-dues-management
+git clone https://github.com/aasim-ahmed/NoDuesManagementSystem.git
+cd NoDuesManagementSystem
 Install dependencies
 
 bash
