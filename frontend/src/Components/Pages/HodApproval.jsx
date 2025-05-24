@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { useSelector } from 'react-redux';
 
 const HodApproval = () => {
   const [students, setStudents] = useState([]);
@@ -7,6 +8,8 @@ const HodApproval = () => {
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [filter, setFilter] = useState('all'); // 'all', 'pendingApproval', 'approved', 'rejected'
   const [hodBranch, setHodBranch] = useState('');
+
+  const baseUrl = useSelector((state) => state.api.baseUrl);
 
   useEffect(() => {
     try {
@@ -33,7 +36,7 @@ const HodApproval = () => {
           }
         };
         
-        const response = await axios.get("http://localhost:5500/Student/getList", config);
+        const response = await axios.get(`${baseUrl}Student/getList`, config);
         
         if (Array.isArray(response.data)) {
           // Process students with submission status
