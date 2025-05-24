@@ -3,6 +3,8 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { ToastContainer, toast } from 'react-toastify';
+import { useSelector } from 'react-redux'; // ✅ import
+
 
 export default function RegisterAsHod() {
   const navigate = useNavigate();
@@ -21,6 +23,8 @@ export default function RegisterAsHod() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const baseUrl = useSelector((state) => state.api.baseUrl); // ✅ get baseUrl from Redux
+  
   
   const departments = [
     'Computer Science', 
@@ -75,7 +79,7 @@ export default function RegisterAsHod() {
     };
     
     try {
-      const response = await axios.post("http://localhost:5500/Hod/register", payload);
+      const response = await axios.post(`${baseUrl}Hod/register`, payload);
       
       if (response.status === 201) {
         const {token , user} = response.data;
