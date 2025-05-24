@@ -1,5 +1,8 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
+import { setBaseUrl } from './features/api/apiSlice'; // 👈 import your action
+
 import Navbar from './Components/Navbar/Navbar.jsx';
 import Home from "./Components/Pages/Home.jsx";
 import About from "./Components/Pages/About.jsx";
@@ -20,6 +23,11 @@ import CompleteFacultyProfile from './Components/Auth/Faculty/completefacultypro
 
 
 export default function App() {
+  const dispatch = useDispatch();
+
+  useEffect(() => {
+    dispatch(setBaseUrl('https://duesmanagement.onrender.com/'));
+  }, [dispatch]);
   return (
     <div>
       <BrowserRouter>
@@ -35,41 +43,41 @@ export default function App() {
           <Route path="/registerasfaculty" element={<RegisterasFaculty />} />
           <Route path="/registerasstudent" element={<RegisterasStudent />} />
           <Route path="/registerashod" element={<RegisterasHod />} />
-          
+
           {/* Protected Routes */}
-          <Route 
-            path="/dues" 
+          <Route
+            path="/dues"
             element={
               <PrivateRoute allowedUserTypes={['student']}>
                 <StudentDashboard />
               </PrivateRoute>
-            } 
+            }
           />
-          <Route 
-            path="/facultyapproval" 
+          <Route
+            path="/facultyapproval"
             element={
               <PrivateRoute allowedUserTypes={['faculty']}>
                 <FacultyApproval />
               </PrivateRoute>
-            } 
+            }
           />
-          <Route 
-            path="/hodapproval" 
+          <Route
+            path="/hodapproval"
             element={
               <PrivateRoute allowedUserTypes={['hod']}>
                 <HodApproval />
               </PrivateRoute>
-            } 
+            }
           />
-          <Route 
-            path="/completefacultyprofile" 
+          <Route
+            path="/completefacultyprofile"
             element={
               <PrivateRoute allowedUserTypes={['faculty']}>
                 <CompleteFacultyProfile />
-              </PrivateRoute>}/>
-            
-            {/* Default Route */}
-          
+              </PrivateRoute>} />
+
+          {/* Default Route */}
+
           {/* 404 Route */}
           <Route path="*" element={<NotFound />} />
         </Routes>
