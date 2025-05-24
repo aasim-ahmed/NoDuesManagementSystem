@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import * as LucideIcons from 'lucide-react';
 import axios from 'axios';
+import { useSelector } from 'react-redux'; // ✅ import
+
 
 const StudentDashboard = () => {
+  const baseUrl = useSelector((state) => state.api.baseUrl);
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
   const [requestMessage, setRequestMessage] = useState('');
   const [activeTab, setActiveTab] = useState('');
@@ -48,7 +51,6 @@ const StudentDashboard = () => {
 
         const parsedStudentData = JSON.parse(studentDataString);
         
-        console.log('🟩 Students Data: ', parsedStudentData.submissions);
         
         // Set student data from localStorage
         setStudentData(parsedStudentData);
@@ -63,7 +65,7 @@ const StudentDashboard = () => {
         };
         
         // Get all faculty data from the list endpoint
-        const facultyResponse = await axios.get("http://localhost:5500/Faculty/list", config);
+        const facultyResponse = await axios.get(`${baseUrl}Faculty/list`, config);
         
         // Extract faculty data
         const facultyData = Array.isArray(facultyResponse.data) ? facultyResponse.data : [];
