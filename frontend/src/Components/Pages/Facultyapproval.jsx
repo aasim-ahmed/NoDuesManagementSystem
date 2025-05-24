@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { useSelector } from 'react-redux'; // ✅ import
+
 
 const FacultyApproval = () => {
   const [submissions, setSubmissions] = useState([]);
@@ -7,6 +9,8 @@ const FacultyApproval = () => {
   const [subjects, setSubjects] = useState([]);
   const [selectedSubject, setSelectedSubject] = useState('');
   const [facultyData, setFacultyData] = useState(null);
+  const baseUrl = useSelector((state) => state.api.baseUrl); // ✅ get baseUrl from Redux
+  
 
   useEffect(() => {
     const fetchData = async () => {
@@ -22,7 +26,7 @@ const FacultyApproval = () => {
         const facultyArray = Array.isArray(facultyData) ? facultyData : [facultyData];
         
         // 2. Fetch student list from API
-        const response = await axios.get("http://localhost:5500/Student/getList");
+        const response = await axios.get(`${baseUrl}Student/getList`);
         const studentList = response.data;
         
         // 3. Extract subjects taught by the faculty
@@ -179,7 +183,7 @@ const FacultyApproval = () => {
     };
 
     try {
-      const response = await axios.post("http://localhost:5500/Student/updateStatus", formattedData);
+      const response = await axios.post(`${baseUrl}Student/updateStatus`, formattedData);
       if (response.data.success) {
         console.log("Submission status updated successfully!");
       } else {
@@ -230,7 +234,7 @@ const FacultyApproval = () => {
     };
     
     // Update status in the backend
-    axios.post("http://localhost:5500/Student/updateStatus", formattedData)
+    axios.post(`${baseUrl}Student/updateStatus`, formattedData)
       .catch(error => {
         console.error("Error submitting reset data:", error);
       });
