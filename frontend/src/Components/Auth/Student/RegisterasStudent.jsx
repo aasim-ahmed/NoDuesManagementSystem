@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import { useSelector } from 'react-redux'; // ✅ import
+
 
 // Added missing constants
 const branches = [
@@ -40,6 +42,8 @@ export default function RegisterasStudent() {
   const navigate = useNavigate();
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const baseUrl = useSelector((state) => state.api.baseUrl); // ✅ get baseUrl from Redux
 
   // Handle input changes with real-time password validation
   const handleChange = (e) => {
@@ -104,7 +108,8 @@ export default function RegisterasStudent() {
 
     setIsSubmitting(true);
     try {
-      const response = await axios.post("http://localhost:5500/Student/register", formData);
+    
+      const response = await axios.post(`${baseUrl}Student/register`, formData);
       
       if (response.status === 201 || response.status === 200) {
         // Assuming the backend returns a token
