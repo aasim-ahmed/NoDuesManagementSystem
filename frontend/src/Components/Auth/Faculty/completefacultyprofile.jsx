@@ -4,6 +4,8 @@ import axios from 'axios';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux'; // ✅ import
+
 
 export default function CompleteFacultyProfile() {
     const [profileData, setProfileData] = useState({
@@ -34,6 +36,8 @@ export default function CompleteFacultyProfile() {
         photo: false,
         teachingDetails: false
     });
+      const baseUrl = useSelector((state) => state.api.baseUrl); // ✅ get baseUrl from Redux
+    
 
     // Calculate profile completion percentage
     useEffect(() => {
@@ -59,7 +63,7 @@ export default function CompleteFacultyProfile() {
                 }
             
                 // Fetch profile data
-                const profileResponse = await axios.get(`http://localhost:5500/Faculty/getProfile/${facultyData._id}`);
+                const profileResponse = await axios.get(`${baseUrl}Faculty/getProfile/${facultyData._id}`);
                 setProfileData(prevData => ({
                     ...prevData, 
                     ...profileResponse.data 
@@ -73,7 +77,7 @@ export default function CompleteFacultyProfile() {
                 }));
 
                 // Fetch teaching details
-                const teachingResponse = await axios.get(`http://localhost:5500/Faculty/${facultyData._id}/getTeachingDetails`);
+                const teachingResponse = await axios.get(`${baseUrl}Faculty/${facultyData._id}/getTeachingDetails`);
                 if (teachingResponse.data && teachingResponse.data.length > 0) {
                     setTeachingDetails(teachingResponse.data);
                     setCompletionStatus(prev => ({
@@ -119,7 +123,7 @@ export default function CompleteFacultyProfile() {
 
             // Send new teaching details to backend
             const response = await axios.post(
-                `http://localhost:5500/Faculty/${facultyData._id}/addTeachingDetail`,
+                `${baseUrl}Faculty/${facultyData._id}/addTeachingDetail`,
                 newTeachingDetail
             );
             
@@ -164,7 +168,7 @@ export default function CompleteFacultyProfile() {
             
             // Call API to remove teaching detail
             await axios.delete(
-                `http://localhost:5500/Faculty/${facultyData._id}/deleteTeachingDetail/${detailId}`
+                `${baseUrl}Faculty/${facultyData._id}/deleteTeachingDetail/${detailId}`
             );
             
             // Update local state
@@ -216,7 +220,7 @@ export default function CompleteFacultyProfile() {
                             return;
                         }
                         
-                        await axios.put(`http://localhost:5500/Faculty/updatePhoto/${facultyData._id}`, {
+                        await axios.put(`${baseUrl}Faculty/updatePhoto/${facultyData._id}`, {
                             photo: base64Image
                         });
     
@@ -292,7 +296,7 @@ export default function CompleteFacultyProfile() {
                 return;
             }
             
-            await axios.put(`http://localhost:5500/Faculty/update/${facultyData._id}`, profileData);
+            await axios.put(`${baseUrl}Faculty/update/${facultyData._id}`, profileData);
             toast.success("Profile details successfully updated!");
        
             
