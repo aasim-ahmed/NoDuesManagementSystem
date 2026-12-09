@@ -70,7 +70,11 @@ const StudentSchema = new mongoose.Schema({
         of: SubmissionSchema,
         default: {}
     }
-}, { timestamps: true });
+}, {
+    timestamps: true,
+    toJSON: { flattenMaps: true, transform: (_doc, ret) => { delete ret.password; return ret; } },
+    toObject: { flattenMaps: true },
+});
 
 const StudentModel = mongoose.model("Student", StudentSchema);
 

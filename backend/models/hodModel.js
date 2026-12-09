@@ -33,7 +33,11 @@ const HodSchema = new mongoose.Schema({
         required: [true, "Phone number is required"],
         trim: true
     }
-}, { timestamps: true });
+}, {
+    timestamps: true,
+    toJSON: { flattenMaps: true, transform: (_doc, ret) => { delete ret.password; return ret; } },
+    toObject: { flattenMaps: true },
+});
 
 const Hod = mongoose.model("Hod", HodSchema);
 

@@ -1,288 +1,245 @@
-import React, { useState, useEffect } from 'react';
-import * as LucideIcons from 'lucide-react';
-import axios from 'axios';
-import { useSelector } from 'react-redux'; // ✅ import
+import { useCallback, useEffect, useState } from "react";
+import { CheckCircle2, Clock, XCircle, Send, Award, BookMarked, RefreshCw, Hourglass, AlertTriangle, Gauge, Layers, ListChecks, Building2, Mail, UserRound, Lightbulb, Check } from "lucide-react";
+import { toast } from "react-toastify";
+import AppPage from "../Layout/AppPage";
+import { Button, Badge, StatusBadge, Modal, Textarea, PageHeader, StatCard, EmptyState, Progress, PageLoader } from "../ui";
+import api, { errorMessage } from "../../lib/api";
+import { useSession, updateSessionUser } from "../../lib/session";
+import { ITEMS, formatDate } from "../../lib/constants";
 
+function ClearanceBanner({ data, onRequest }) {
+  const c = data.clearance;
+  let tone, Icon, title, text, action;
 
-const StudentDashboard = () => {
-  const baseUrl = useSelector((state) => state.api.baseUrl);
-  const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
-  const [requestMessage, setRequestMessage] = useState('');
-  const [activeTab, setActiveTab] = useState('');
-  const [subjects, setSubjects] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [studentData, setStudentData] = useState(null);
-
-  const submissionTypes = [
-    {
-      key: 'assignment',
-      title: 'Assignments',
-      icon: <LucideIcons.FileText className="mr-2 text-blue-600" />,
-      hoverClass: 'hover:bg-blue-50'
-    },
-    {
-      key: 'labManual',
-      title: 'Lab Manuals',
-      icon: <LucideIcons.Book className="mr-2 text-green-600" />,
-      hoverClass: 'hover:bg-green-50'
-    },
-    {
-      key: 'presentation',
-      title: 'Presentations',
-      icon: <LucideIcons.Mic2 className="mr-2 text-purple-600" />,
-      hoverClass: 'hover:bg-purple-50'
-    }
-  ];
-
-  useEffect(() => {
-    // Get logged in student information and matching subjects
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-        
-        // Get student data directly from localStorage
-        const studentDataString = localStorage.getItem('studentData'); 
-        
-        if (!studentDataString) {
-          console.error('No student data found in localStorage');
-          setLoading(false);
-          return;
-        }
-
-        const parsedStudentData = JSON.parse(studentDataString);
-        
-        
-        // Set student data from localStorage
-        setStudentData(parsedStudentData);
-        
-        const token = localStorage.getItem('token');
-        
-        // Configure headers with auth token
-        const config = {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        };
-        
-        // Get all faculty data from the list endpoint
-        const facultyResponse = await axios.get(`${baseUrl}Faculty/list`, config);
-        
-        // Extract faculty data
-        const facultyData = Array.isArray(facultyResponse.data) ? facultyResponse.data : [];
-        console.log(facultyData);
-        
-        // Get student's semester and section
-        const studentSemester = parsedStudentData.semester;
-        const studentSection = parsedStudentData.section;
-        
-        // Find matching subjects between faculty and student
-        const matchingSubjects = [];
-
-        facultyData.forEach(faculty => {
-          if (faculty.teachingDetails && Array.isArray(faculty.teachingDetails)) {
-            faculty.teachingDetails.forEach(detail => {
-              if (detail.semester == studentSemester && detail.section == studentSection) {
-                // Check if this subject exists in student's submissions
-                if (parsedStudentData.submissions && parsedStudentData.submissions[detail.subject]) {
-                  console.log(`✅ Match Found: Subject: ${detail.subject}`);
-                  matchingSubjects.push(detail.subject);
-                }
-              }
-            });
-          }
-        });
-        
-        // Set the matched subjects
-        setSubjects(matchingSubjects);
-        
-        // Set first subject as active tab if subjects exist
-        if (matchingSubjects.length > 0) {
-          setActiveTab(matchingSubjects[0]);
-        }
-        
-        setLoading(false);
-      } catch (error) {
-        console.error('Error fetching data:', error);
-        console.log('Error details:', error.response ? error.response.data : 'No response data');
-        setLoading(false);
-      }
-    };
-
-    fetchData();
-  }, []);
-
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'Pending': return 'bg-yellow-100 text-yellow-800';
-      case 'Not Submitted': return 'bg-red-100 text-red-800';
-      case 'Approved': return 'bg-green-100 text-green-800';
-      case 'Completed': return 'bg-blue-100 text-blue-800';
-      case 'Rejected': return 'bg-red-100 text-red-800';
-      default: return 'bg-gray-100 text-gray-800';
-    }
-  };
-
-  const handleSubmitRequest = () => {
-    if (requestMessage.trim()) {
-      // Placeholder for request submission logic
-      console.log('Dues Clearance Request:', requestMessage);
-      setRequestMessage('');
-      setIsRequestModalOpen(false);
-    }
-  };
-
-  const renderSubmissionSection = () => {
-    if (!activeTab || !studentData || !studentData.submissions || !studentData.submissions[activeTab]) {
-      return (
-        <div className="text-center py-8 text-gray-500">
-          <LucideIcons.FileX className="mx-auto mb-2 text-gray-400" size={32} />
-          <p>No submission data available for this subject.</p>
-        </div>
-      );
-    }
-
-    const subjectSubmissions = studentData.submissions[activeTab];
-
-    return (
-      <div className="space-y-6">
-        {submissionTypes.map((type) => {
-          // Convert key to match the student data structure (e.g., assignment -> assignment)
-          const statusKey = type.key;
-          const status = subjectSubmissions[statusKey] || 'Not Submitted';
-          
-          return (
-            <div key={type.key}>
-              <h3 className="text-lg font-semibold mb-3 flex items-center">
-                {type.icon}
-                {type.title}
-              </h3>
-              <div className={`flex justify-between items-center p-4 border rounded-lg mb-2 ${type.hoverClass} transition`}>
-                <div>
-                  <span className="font-medium">{activeTab} - {type.title}</span>
-                  <p className="text-xs text-gray-500">
-                    {status === 'Not Submitted' ? 'Deadline: Not set' : 'Last updated: Recently'}
-                  </p>
-                </div>
-                <span className={`px-2 py-1 rounded-full text-xs ${getStatusColor(status)}`}>
-                  {status}
-                </span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    );
-  };
+  if (c?.status === "Approved") {
+    tone = "border-brand-200 bg-brand-50"; Icon = Award;
+    title = "You're cleared"; text = `Approved on ${formatDate(c.reviewedAt)}. Certificate ${c.certificateNo}.`;
+    action = <Button variant="success" to={`/certificate/${c._id}`} icon={Award}>View certificate</Button>;
+  } else if (c?.status === "Pending") {
+    tone = "border-sky-200 bg-sky-50"; Icon = Hourglass;
+    title = "Request under review"; text = `Submitted ${formatDate(c.createdAt)}. Your HOD will review it shortly.`;
+  } else if (data.eligibleForClearance) {
+    tone = "border-brand-200 bg-brand-50"; Icon = CheckCircle2;
+    title = c?.status === "Rejected" ? "Ready to request again" : "All items approved";
+    text = c?.status === "Rejected" ? `Previous request was rejected: “${c.hodRemark}”` : "You can now raise your dues clearance request.";
+    action = <Button onClick={onRequest} icon={Send}>Request clearance</Button>;
+  } else if (c?.status === "Rejected") {
+    tone = "border-red-200 bg-red-50"; Icon = AlertTriangle;
+    title = "Request rejected"; text = `HOD remark: “${c.hodRemark}”. Resolve pending items and request again.`;
+  } else {
+    tone = "border-ink-200 bg-white"; Icon = Clock;
+    title = data.totals.subjects ? "Clearance in progress" : "Waiting for subjects";
+    text = data.totals.subjects
+      ? `${data.totals.approvedItems} of ${data.totals.totalItems} items approved. Once everything is approved you can request clearance.`
+      : "No faculty has registered subjects for your semester and section yet.";
+  }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-blue-100 p-8 pt-20">
-      <div className="container mx-auto bg-white shadow-2xl rounded-2xl overflow-hidden">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-blue-600 to-blue-800 text-white p-6 flex justify-between items-center">
-          <div>
-            <h1 className="text-3xl font-bold tracking-wide">
-              Student Submission Dashboard
-            </h1>
-            <p className="text-blue-100 mt-2">
-              {studentData ? (
-                `${studentData.firstname} ${studentData.lastname} | Semester: ${studentData.semester} | Section: ${studentData.section}`
-              ) : (
-                'Track your assignments, lab manuals, and presentations'
-              )}
-            </p>
-          </div>
-          <button 
-            onClick={() => setIsRequestModalOpen(true)}
-            className="bg-white text-blue-700 px-4 py-2 rounded-md hover:bg-blue-100 transition flex items-center"
-          >
-            <LucideIcons.MessageSquare className="mr-2" />
-            Raise Dues Clearance
-          </button>
-        </div>
-
-        {/* Subject Tabs */}
-        <div className="bg-blue-50 p-4 border-b">
-          {loading ? (
-            <div className="flex justify-center py-2">
-              <LucideIcons.Loader className="animate-spin text-blue-600" />
-              <span className="ml-2">Loading your subjects...</span>
-            </div>
-          ) : subjects.length > 0 ? (
-            <div className="flex space-x-4 overflow-x-auto">
-              {subjects.map((subject) => (
-                <button
-                  key={subject}
-                  onClick={() => setActiveTab(subject)}
-                  className={`px-4 py-2 rounded-md transition whitespace-nowrap ${
-                    activeTab === subject
-                      ? 'bg-blue-600 text-white'
-                      : 'text-blue-800 hover:bg-blue-100'
-                  }`}
-                >
-                  {subject}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-2 text-gray-500">
-              No subjects found for your semester and section
-            </div>
-          )}
-        </div>
-
-        {/* Submission Content */}
-        <div className="p-6">
-          {loading ? (
-            <div className="flex justify-center py-12">
-              <LucideIcons.Loader className="animate-spin text-blue-600" />
-              <span className="ml-2">Loading content...</span>
-            </div>
-          ) : subjects.length > 0 ? (
-            renderSubmissionSection()
-          ) : (
-            <div className="text-center py-12 text-gray-500">
-              <LucideIcons.AlertCircle className="mx-auto mb-2 text-yellow-500" size={32} />
-              <p>No subjects are currently assigned to your semester and section.</p>
-              <p className="text-sm mt-2">Please contact your academic advisor if you believe this is an error.</p>
-            </div>
-          )}
+    <div className={`flex flex-col gap-4 rounded-2xl border p-5 sm:flex-row sm:items-center sm:justify-between ${tone}`}>
+      <div className="flex items-start gap-3.5">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-soft ring-1 ring-ink-200/60"><Icon size={18} /></span>
+        <div>
+          <p className="font-medium text-ink-900">{title}</p>
+          <p className="mt-0.5 text-sm text-ink-600">{text}</p>
         </div>
       </div>
+      {action}
+    </div>
+  );
+}
 
-      {/* Dues Clearance Request Modal */}
-      {isRequestModalOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl shadow-2xl w-96 p-6">
-            <h3 className="text-xl font-semibold mb-4 flex items-center">
-              <LucideIcons.MessageSquare className="mr-2 text-blue-600" />
-              Dues Clearance Request
-            </h3>
-            <textarea 
-              className="w-full border rounded-md p-3 mb-4 min-h-[150px] focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="Describe your dues clearance request..."
-              value={requestMessage}
-              onChange={(e) => setRequestMessage(e.target.value)}
-            />
-            <div className="flex space-x-2">
-              <button 
-                onClick={() => setIsRequestModalOpen(false)}
-                className="flex-1 bg-gray-200 text-gray-800 py-2 rounded-md hover:bg-gray-300 transition"
-              >
-                Cancel
-              </button>
-              <button 
-                onClick={handleSubmitRequest}
-                disabled={!requestMessage.trim()}
-                className="flex-1 bg-blue-500 text-white py-2 rounded-md disabled:bg-gray-300 hover:bg-blue-600 transition"
-              >
-                Submit Request
-              </button>
-            </div>
-          </div>
+function Journey({ data }) {
+  const c = data.clearance;
+  const steps = [
+    { icon: Layers, label: "Subjects assigned", done: data.totals.subjects > 0 },
+    { icon: ListChecks, label: "All items approved", done: data.eligibleForClearance || c?.status === "Approved" },
+    { icon: Send, label: "Clearance requested", done: c?.status === "Pending" || c?.status === "Approved" },
+    { icon: Award, label: "Certificate issued", done: c?.status === "Approved" },
+  ];
+  const current = steps.findIndex((st) => !st.done);
+  return (
+    <div className="card p-5">
+      <p className="text-sm font-semibold text-ink-900">Your clearance journey</p>
+      <ol className="mt-4 space-y-3.5">
+        {steps.map((st, i) => {
+          const state = st.done ? "done" : i === current ? "current" : "todo";
+          return (
+            <li key={st.label} className="flex items-center gap-3">
+              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                state === "done" ? "bg-brand-600 text-white" : state === "current" ? "border-2 border-brand-500 bg-brand-50 text-brand-600" : "border border-ink-200 text-ink-400"}`}>
+                {state === "done" ? <Check size={15} strokeWidth={3} /> : <st.icon size={15} />}
+              </span>
+              <span className={`text-sm ${state === "todo" ? "text-ink-400" : "text-ink-800"} ${state === "current" ? "font-medium" : ""}`}>{st.label}</span>
+              {state === "current" && <span className="ml-auto text-[11px] font-medium uppercase tracking-wider text-ink-400">Now</span>}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+function HodCard({ hod, branch }) {
+  return (
+    <div className="card p-5">
+      <p className="flex items-center gap-2 text-sm font-semibold text-ink-900"><Building2 size={15} className="text-ink-400" />Your HOD</p>
+      {hod ? (
+        <div className="mt-3 space-y-1.5 text-sm">
+          <p className="flex items-center gap-2 text-ink-800"><UserRound size={14} className="text-ink-400" />{hod.fullName}</p>
+          <a href={`mailto:${hod.email}`} className="flex items-center gap-2 text-ink-500 hover:text-brand-600"><Mail size={14} className="text-ink-400" />{hod.email}</a>
         </div>
+      ) : (
+        <p className="mt-2 text-sm text-ink-500">No HOD has registered for {branch} yet. Clearance requests will be reviewed once they do.</p>
       )}
     </div>
   );
-};
+}
 
-export default StudentDashboard;
+function Tips({ data }) {
+  const tip = data.totals.rejectedItems > 0
+    ? "Some items were rejected. Speak to the subject teacher, resubmit the work, and ask them to update the status."
+    : data.totals.subjects === 0
+      ? "Check that your semester and section on My profile are correct. Subjects appear once faculty add your class."
+      : data.totals.pendingItems > 0
+        ? "Pending items are waiting for your faculty. Make sure each piece of work has been handed in."
+        : "Everything is approved. Request clearance whenever you're ready.";
+  return (
+    <div className="rounded-2xl border border-amber-200/70 bg-amber-50/60 p-5">
+      <p className="flex items-center gap-2 text-sm font-semibold text-amber-900"><Lightbulb size={15} />Tip</p>
+      <p className="mt-1.5 text-sm leading-relaxed text-amber-900/80">{tip}</p>
+    </div>
+  );
+}
+
+export default function StudentDashboard() {
+  const session = useSession();
+  const id = session?.user?._id;
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
+  const [hod, setHod] = useState(undefined);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { data } = await api.get(`Student/${id}/summary`);
+      setData(data);
+      updateSessionUser(data.student);
+    } catch (err) {
+      toast.error(errorMessage(err, "Could not load your dues"));
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    if (!id) return;
+    load();
+    api.get(`Student/${id}/hod`).then((r) => setHod(r.data)).catch(() => setHod(null));
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const submit = async () => {
+    setSending(true);
+    try {
+      await api.post("Clearance", { message });
+      toast.success("Clearance request submitted");
+      setOpen(false);
+      setMessage("");
+      load();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  if (!data) return <AppPage>{loading ? <PageLoader label="Loading your dues…" /> : <EmptyState title="Couldn't load your dashboard" action={<Button onClick={load}>Retry</Button>} />}</AppPage>;
+  const s = data.student;
+
+  return (
+    <AppPage>
+      <PageHeader
+        eyebrow={`${s.branch} · Semester ${s.semester} · Section ${s.section}`}
+        title={`Hello, ${s.firstname}`}
+        description={`Roll no. ${s.rollNumber}. Here's where your dues clearance stands.`}
+        actions={<Button variant="secondary" icon={RefreshCw} onClick={load} loading={loading}>Refresh</Button>}
+      />
+
+      <div className="mt-8"><ClearanceBanner data={data} onRequest={() => setOpen(true)} /></div>
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="card p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-[13px] font-medium text-ink-500">Overall progress</p>
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-ink-100 text-ink-700"><Gauge size={16} /></span>
+          </div>
+          <p className="mt-3 font-display text-3xl font-semibold">{data.progress}%</p>
+          <Progress value={data.progress} className="mt-3" />
+        </div>
+        <StatCard label="Approved" value={data.totals.approvedItems} hint={`of ${data.totals.totalItems} items`} icon={CheckCircle2} tone="brand" />
+        <StatCard label="Pending" value={data.totals.pendingItems} hint="awaiting faculty" icon={Clock} tone="amber" />
+        <StatCard label="Rejected" value={data.totals.rejectedItems} hint="needs resubmission" icon={XCircle} tone="red" />
+      </div>
+
+      <div className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <section>
+        <div className="mb-4 flex items-end justify-between">
+          <div>
+            <h2 className="text-lg font-semibold">Subjects <span className="ml-1 text-sm font-normal text-ink-400">{data.subjects.length}</span></h2>
+            <p className="text-sm text-ink-500">Status of each requirement, updated by your faculty.</p>
+          </div>
+        </div>
+        {data.subjects.length ? (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            {data.subjects.map((sub) => (
+              <div key={sub.subject} className="card p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-ink-100 text-ink-600"><BookMarked size={18} /></span>
+                    <div>
+                      <p className="font-medium text-ink-900">{sub.subject}</p>
+                      <p className="flex items-center gap-1 text-xs text-ink-500"><UserRound size={11} />{sub.faculty}</p>
+                    </div>
+                  </div>
+                  <StatusBadge status={sub.status} />
+                </div>
+                <div className="mt-4 flex items-center gap-3">
+                  <Progress value={Math.round((Object.values(sub.items).filter((v) => v === "Approved").length / 3) * 100)} />
+                  <span className="text-xs tabular-nums text-ink-500">{Object.values(sub.items).filter((v) => v === "Approved").length}/3</span>
+                </div>
+                <ul className="mt-4 divide-y divide-ink-100 rounded-xl border border-ink-100">
+                  {ITEMS.map((it) => (
+                    <li key={it.key} className="flex items-center justify-between px-4 py-3 text-sm">
+                      <span className="flex items-center gap-2.5 text-ink-700"><it.icon size={15} className="text-ink-400" />{it.label}</span>
+                      <StatusBadge status={sub.items[it.key]} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="card"><EmptyState icon={BookMarked} title="No subjects yet" description="Subjects appear here once your faculty add your semester and section to their profile." action={<Button variant="secondary" to="/profile">Check my class details</Button>} /></div>
+        )}
+      </section>
+      <aside className="space-y-4">
+        <Journey data={data} />
+        {hod !== undefined && <HodCard hod={hod} branch={s.branch} />}
+        {data.clearance?.status !== "Approved" && <Tips data={data} />}
+      </aside>
+      </div>
+
+      <Modal open={open} onClose={() => setOpen(false)} title="Request dues clearance"
+        description="Your HOD will review the request and issue a digital certificate."
+        footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={submit} loading={sending} icon={Send}>Submit request</Button></>}>
+        <div className="mb-4 flex items-center gap-2 rounded-lg bg-ink-50 px-3 py-2.5 text-sm text-ink-600">
+          <Badge tone="success">{data.totals.approvedItems}/{data.totals.totalItems}</Badge> items approved across {data.totals.subjects} subjects
+        </div>
+        <Textarea label="Note to HOD (optional)" name="message" maxLength={1000} placeholder="e.g. Required for semester registration"
+          value={message} onChange={(e) => setMessage(e.target.value)} />
+      </Modal>
+    </AppPage>
+  );
+}

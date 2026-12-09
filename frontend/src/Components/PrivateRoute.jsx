@@ -1,29 +1,16 @@
-import React from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from "react-router-dom";
+import { useSession, DASHBOARD_PATH } from "../lib/session";
 
-const PrivateRoute = ({ children, allowedUserTypes = [] }) => {
+export default function PrivateRoute({ children, allowedUserTypes = [] }) {
+  const session = useSession();
   const location = useLocation();
-  
-  // Check for any of the token types
-  const studentToken = localStorage.getItem('studentToken');
-  const facultyToken = localStorage.getItem('facultyToken');
-  const hodToken = localStorage.getItem('hodToken');
-  
-  const isAuthenticated = studentToken || facultyToken || hodToken;
-  
-  const userType = localStorage.getItem('userType');
-  
-  if (!isAuthenticated) {
-    return <Navigate to="/" state={{ from: location }} replace />;
-  }
-  
-  // If allowedUserTypes is specified and user type doesn't match, redirect to home
-  if (allowedUserTypes.length > 0 && !allowedUserTypes.includes(userType)) {
-    return <Navigate to="/" replace />;
-  }
-  
-  // Otherwise, render the children
-  return children;
-};
 
-export default PrivateRoute;
+  if (!session) {
+    const role = allowedUserTypes.length === 1 ? `role=${allowedUserTypes[0]}&` : "";
+    return <Navigate to={`/login?${role}next=${encodeURIComponent(location.pathname)}`} replace />;
+  }
+  if (allowedUserTypes.length && !allowedUserTypes.includes(session.role)) {
+    return <Navigate to={DASHBOARD_PATH[session.role]} replace />;
+  }
+  return children;
+}
