@@ -1,401 +1,282 @@
-import React, { useState, useEffect } from 'react';
-import axios from 'axios';
-import { useSelector } from 'react-redux';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Users, GraduationCap, Hourglass, Award, Search, Inbox, Check, X, Eye, RefreshCw, CircleCheck, CircleDashed, CircleAlert, CircleSlash, Mail, Phone, CalendarDays, Gauge, SearchX, UserPlus, MessageSquareQuote, Stamp } from "lucide-react";
+import { toast } from "react-toastify";
+import AppPage from "../Layout/AppPage";
+import { Button, Badge, StatusBadge, PageHeader, StatCard, EmptyState, PageLoader, Avatar, Modal, Tabs, Textarea, Progress, Select } from "../ui";
+import api, { errorMessage } from "../../lib/api";
+import { useSession } from "../../lib/session";
+import { ITEMS, SEMESTERS, formatDate, timeAgo } from "../../lib/constants";
 
-const HodApproval = () => {
-  const [students, setStudents] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedStudent, setSelectedStudent] = useState(null);
-  const [filter, setFilter] = useState('all'); // 'all', 'pendingApproval', 'approved', 'rejected'
-  const [hodBranch, setHodBranch] = useState('');
+const clearanceLabel = (st) =>
+  st.clearance?.status === "Approved" ? "Cleared"
+  : st.clearance?.status === "Pending" ? "Awaiting review"
+  : st.summary.overall;
 
-  const baseUrl = useSelector((state) => state.api.baseUrl);
-
-  useEffect(() => {
-    try {
-      const hodDataString = localStorage.getItem('hodData');
-      if (hodDataString) {
-        const hodData = JSON.parse(hodDataString);
-        if (hodData && hodData.branch) {
-          setHodBranch(hodData.branch);
-        }
-      }
-    } catch (error) {
-      console.error('Error parsing HOD data from localStorage:', error);
-    }
-  }, []);
-
-  useEffect(() => {
-    const fetchStudents = async () => {
-      try {
-        setLoading(true);
-        const token = localStorage.getItem('token');
-        const config = {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        };
-        
-        const response = await axios.get(`${baseUrl}Student/getList`, config);
-        
-        if (Array.isArray(response.data)) {
-          // Process students with submission status
-          const processedStudents = response.data.map(student => {
-            // Calculate overall status based on all submissions
-            let allApproved = true;
-            let anyRejected = false;
-            let hodStatus = 'Pending';
-            
-            if (student.submissions) {
-              const subjects = Object.keys(student.submissions);
-              
-              if (subjects.length === 0) {
-                allApproved = false;
-              } else {
-                subjects.forEach(subject => {
-                  const subjectData = student.submissions[subject];
-                  if (
-                    subjectData.assignment !== 'Approved' ||
-                    subjectData.labManual !== 'Approved' || 
-                    subjectData.presentation !== 'Approved'
-                  ) {
-                    allApproved = false;
-                  }
-                  
-                  if (
-                    subjectData.assignment === 'Rejected' ||
-                    subjectData.labManual === 'Rejected' || 
-                    subjectData.presentation === 'Rejected'
-                  ) {
-                    anyRejected = true;
-                  }
-                });
-              }
-            } else {
-              allApproved = false;
-            }
-            
-            // Determine HOD status based on submission statuses
-            if (allApproved) {
-              hodStatus = 'Ready for Approval';
-            } else if (anyRejected) {
-              hodStatus = 'Has Rejected Items';
-            } else {
-              hodStatus = 'Incomplete';
-            }
-            
-            return {
-              ...student,
-              hodStatus,
-              submissionDate: student.updatedAt ? new Date(student.updatedAt).toLocaleDateString() : 'N/A'
-            };
-          });
-          
-          // Filter students to only include those from the HOD's branch
-          const filteredByBranch = hodBranch ? 
-            processedStudents.filter(student => student.branch === hodBranch) : 
-            processedStudents;
-          
-          setStudents(filteredByBranch);
-        }
-        setLoading(false);
-      } catch (error) {
-        console.error('Error fetching students:', error);
-        setLoading(false);
-      }
-    };
-    
-    fetchStudents();
-  }, [hodBranch]);
-
-  const handleStatusChange = (studentId, status) => {
-    setStudents(students.map(student => 
-      student._id === studentId 
-        ? { ...student, hodStatus: status }
-        : student
-    ));
-  };
-
-  const openStudentProfile = (student) => {
-    setSelectedStudent(student);
-  };
-
-  const closeStudentProfile = () => {
-    setSelectedStudent(null);
-  };
-
-  const getFilteredStudents = () => {
-    switch(filter) {
-      case 'pendingApproval':
-        return students.filter(student => student.hodStatus === 'Ready for Approval');
-      case 'approved':
-        return students.filter(student => student.hodStatus === 'Approved');
-      case 'rejected':
-        return students.filter(student => student.hodStatus === 'Rejected');
-      case 'incomplete':
-        return students.filter(student => student.hodStatus === 'Incomplete' || student.hodStatus === 'Has Rejected Items');
-      default:
-        return students;
-    }
-  };
-
-  const StudentProfileModal = ({ student, onClose }) => {
-    if (!student) return null;
-    
-    // Get all subjects
-    const subjects = student.submissions ? Object.keys(student.submissions) : [];
-
-    return (
-      <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
-        <div className="bg-white rounded-xl shadow-2xl w-3/4 max-w-2xl p-6 relative">
-          <button 
-            onClick={onClose}
-            className="absolute top-4 right-4 text-gray-500 hover:text-gray-800"
-          >
-            ✕
-          </button>
-          <div>
-            <h2 className="text-2xl font-bold mb-4 text-blue-700 border-b pb-2">
-              Student Profile
-            </h2>
-            
-            <div className="grid grid-cols-2 gap-4 mb-6">
-              <div>
-                <p><strong>Name:</strong> {student.firstname} {student.lastname}</p>
-                <p><strong>Roll Number:</strong> {student.rollNumber}</p>
-                <p><strong>Branch:</strong> {student.branch}</p>
-              </div>
-              <div>
-                <p><strong>Email:</strong> {student.email}</p>
-                <p><strong>Contact:</strong> {student.phonenumber}</p>
-                <p><strong>Semester:</strong> {student.semester}, Section: {student.section}</p>
-              </div>
-            </div>
-            
-            <h3 className="text-lg font-semibold mb-3 text-blue-600 border-b pb-2">
-              Submission Status by Subject
-            </h3>
-            
-            {subjects.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse">
-                  <thead>
-                    <tr className="bg-blue-50">
-                      <th className="border p-2 text-left">Subject</th>
-                      <th className="border p-2 text-left">Assignment</th>
-                      <th className="border p-2 text-left">Lab Manual</th>
-                      <th className="border p-2 text-left">Presentation</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {subjects.map(subject => (
-                      <tr key={subject}>
-                        <td className="border p-2 font-medium">{subject}</td>
-                        <td className="border p-2">
-                          <span className={`px-2 py-1 rounded-full text-xs ${
-                            student.submissions[subject].assignment === 'Approved' ? 'bg-green-100 text-green-800' :
-                            student.submissions[subject].assignment === 'Rejected' ? 'bg-red-100 text-red-800' :
-                            'bg-yellow-100 text-yellow-800'
-                          }`}>
-                            {student.submissions[subject].assignment}
-                          </span>
-                        </td>
-                        <td className="border p-2">
-                          <span className={`px-2 py-1 rounded-full text-xs ${
-                            student.submissions[subject].labManual === 'Approved' ? 'bg-green-100 text-green-800' :
-                            student.submissions[subject].labManual === 'Rejected' ? 'bg-red-100 text-red-800' :
-                            'bg-yellow-100 text-yellow-800'
-                          }`}>
-                            {student.submissions[subject].labManual}
-                          </span>
-                        </td>
-                        <td className="border p-2">
-                          <span className={`px-2 py-1 rounded-full text-xs ${
-                            student.submissions[subject].presentation === 'Approved' ? 'bg-green-100 text-green-800' :
-                            student.submissions[subject].presentation === 'Rejected' ? 'bg-red-100 text-red-800' :
-                            'bg-yellow-100 text-yellow-800'
-                          }`}>
-                            {student.submissions[subject].presentation}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className="text-gray-500">No submissions found for this student.</p>
-            )}
-          </div>
-        </div>
+function StudentDetail({ student, onClose, onIssue, issuing }) {
+  if (!student) return null;
+  const { summary } = student;
+  const canIssue = summary.eligibleForClearance && student.clearance?.status !== "Approved";
+  return (
+    <Modal open onClose={onClose} size="lg" title={`${student.firstname} ${student.lastname}`}
+      description={`${student.rollNumber} · Semester ${student.semester} · Section ${student.section}`}
+      footer={<>
+        <Button variant="secondary" onClick={onClose}>Close</Button>
+        {canIssue && <Button variant="success" icon={Award} loading={issuing} onClick={() => onIssue(student)}>Issue clearance</Button>}
+      </>}>
+      <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+        {[[Mail, "Email", student.email], [Phone, "Phone", student.phonenumber], [CalendarDays, "Year", student.year], [Gauge, "Progress", `${summary.progress}%`]].map(([Icon, k, v]) => (
+          <div key={k}><dt className="flex items-center gap-1.5 text-xs text-ink-500"><Icon size={12} />{k}</dt><dd className="mt-0.5 truncate font-medium text-ink-900">{v}</dd></div>
+        ))}
+      </dl>
+      <div className="mt-6 overflow-x-auto rounded-xl border border-ink-200">
+        <table className="w-full min-w-[560px]">
+          <thead className="bg-ink-50">
+            <tr><th className="table-head">Subject</th>{ITEMS.map((i) => <th key={i.key} className="table-head"><span className="inline-flex items-center gap-1.5"><i.icon size={13} />{i.label}</span></th>)}</tr>
+          </thead>
+          <tbody className="divide-y divide-ink-100">
+            {summary.subjects.length ? summary.subjects.map((s) => (
+              <tr key={s.subject}>
+                <td className="table-cell"><p className="font-medium text-ink-900">{s.subject}</p><p className="text-xs text-ink-500">{s.faculty}</p></td>
+                {ITEMS.map((i) => <td key={i.key} className="table-cell"><StatusBadge status={s.items[i.key]} /></td>)}
+              </tr>
+            )) : <tr><td colSpan={4} className="table-cell text-center text-ink-500">No subjects registered for this class.</td></tr>}
+          </tbody>
+        </table>
       </div>
-    );
+      {student.clearance && (
+        <div className="mt-4 rounded-xl bg-ink-50 p-4 text-sm">
+          <div className="flex items-center gap-2"><span className="text-ink-500">Latest request:</span><StatusBadge status={student.clearance.status} /></div>
+          {student.clearance.message && <p className="mt-2 text-ink-700">“{student.clearance.message}”</p>}
+          {student.clearance.hodRemark && <p className="mt-1 text-ink-500">Your remark: {student.clearance.hodRemark}</p>}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+export default function HodApproval() {
+  const session = useSession();
+  const hod = session?.user;
+  const [students, setStudents] = useState([]);
+  const [requests, setRequests] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [view, setView] = useState("requests");
+  const [reqFilter, setReqFilter] = useState("Pending");
+  const [query, setQuery] = useState("");
+  const [semester, setSemester] = useState("");
+  const [detail, setDetail] = useState(null);
+  const [reject, setReject] = useState(null);
+  const [remark, setRemark] = useState("");
+  const [acting, setActing] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [s, r, st] = await Promise.all([
+        api.get(`Hod/${hod._id}/students`), api.get("Clearance/department"), api.get(`Hod/${hod._id}/stats`),
+      ]);
+      setStudents(s.data); setRequests(r.data); setStats(st.data);
+    } catch (err) {
+      toast.error(errorMessage(err, "Could not load department data"));
+    } finally {
+      setLoading(false);
+    }
+  }, [hod?._id]);
+
+  useEffect(() => { if (hod?._id) load(); }, [hod?._id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const decide = async (req, decision, note = "") => {
+    setActing(req._id + decision);
+    try {
+      await api.put(`Clearance/${req._id}/decision`, { decision, remark: note });
+      toast.success(decision === "Approved" ? "Clearance approved — certificate issued" : "Request rejected");
+      setReject(null); setRemark("");
+      await load();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setActing("");
+    }
   };
+
+  const issue = async (st) => {
+    setActing("issue" + st._id);
+    try {
+      await api.post(`Clearance/issue/${st._id}`, {});
+      toast.success("Clearance issued");
+      setDetail(null);
+      await load();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setActing("");
+    }
+  };
+
+  const filteredReqs = requests.filter((r) => reqFilter === "all" || r.status === reqFilter);
+  const filteredStudents = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return students.filter((s) =>
+      (!semester || String(s.semester) === String(semester)) &&
+      (!q || `${s.firstname} ${s.lastname}`.toLowerCase().includes(q) || s.rollNumber.toLowerCase().includes(q)));
+  }, [students, query, semester]);
+
+  if (loading && !stats) return <AppPage><PageLoader label="Loading department…" /></AppPage>;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-blue-100 p-8 pt-20">
-      <div className="container mx-auto bg-white shadow-2xl rounded-2xl overflow-hidden">
-        <div className="bg-gradient-to-r from-blue-600 to-blue-800 text-white p-6">
-          <h1 className="text-3xl font-bold tracking-wide">
-            HOD Final Approval Dashboard
-          </h1>
-          <p className="text-blue-100 mt-2">
-            Review and approve student submissions {hodBranch && `- ${hodBranch} Department`}
-          </p>
-        </div>
-        
-        <div className="bg-blue-50 p-4 border-b flex justify-between items-center">
-          <div className="text-lg font-semibold text-blue-800">
-            Students: {getFilteredStudents().length}
+    <AppPage>
+      <PageHeader eyebrow={`${hod.department} · Head of Department`} title="Department clearance"
+        description="Review clearance requests, follow every student's progress, and issue certificates for your department."
+        actions={<Button variant="secondary" icon={RefreshCw} onClick={load} loading={loading}>Refresh</Button>} />
+
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Students" value={stats?.students ?? 0} icon={GraduationCap} />
+        <StatCard label="Faculty" value={stats?.faculty ?? 0} icon={Users} />
+        <StatCard label="Awaiting review" value={stats?.pending ?? 0} icon={Hourglass} tone="amber" />
+        <StatCard label="Cleared" value={stats?.approved ?? 0} icon={Award} tone="brand" />
+      </div>
+
+      {students.length > 0 && (
+        <div className="card mt-4 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-ink-900">Department readiness</p>
+            <p className="text-xs text-ink-500">Based on faculty approvals across all subjects</p>
           </div>
-          <div className="flex space-x-2">
-            <select 
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              className="border border-blue-300 rounded-md px-3 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="all">All Students</option>
-              <option value="pendingApproval">Ready for Approval</option>
-              <option value="approved">Approved</option>
-              <option value="rejected">Rejected</option>
-              <option value="incomplete">Incomplete</option>
-            </select>
-          </div>
+          {(() => {
+            const groups = [
+              { key: "Ready", label: "Ready to clear", icon: CircleCheck, color: "bg-brand-500", text: "text-brand-700" },
+              { key: "In Progress", label: "In progress", icon: CircleDashed, color: "bg-amber-400", text: "text-amber-700" },
+              { key: "Has Rejections", label: "Has rejections", icon: CircleAlert, color: "bg-red-500", text: "text-red-600" },
+              { key: "No Subjects", label: "No subjects", icon: CircleSlash, color: "bg-ink-300", text: "text-ink-500" },
+            ].map((g) => ({ ...g, n: students.filter((s) => s.summary.overall === g.key).length }));
+            return (
+              <>
+                <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-ink-100">
+                  {groups.map((g) => g.n > 0 && <div key={g.key} className={g.color} style={{ width: `${(g.n / students.length) * 100}%` }} />)}
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {groups.map((g) => (
+                    <div key={g.key} className="flex items-center gap-2 text-sm">
+                      <g.icon size={16} className={g.text} />
+                      <span className="text-ink-600">{g.label}</span>
+                      <span className="ml-auto font-semibold tabular-nums text-ink-900 sm:ml-1">{g.n}</span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            );
+          })()}
         </div>
-        
-        <div className="p-6">
-          {loading ? (
-            <div className="flex justify-center items-center h-64">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-700"></div>
+      )}
+
+      <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
+        <Tabs value={view} onChange={setView} tabs={[
+          { value: "requests", label: <span className="inline-flex items-center gap-1.5"><Inbox size={14} />Requests</span>, count: requests.filter((r) => r.status === "Pending").length },
+          { value: "students", label: <span className="inline-flex items-center gap-1.5"><GraduationCap size={14} />All students</span>, count: students.length },
+        ]} />
+      </div>
+
+      {view === "requests" ? (
+        <div className="card mt-4 overflow-hidden">
+          <div className="flex items-center justify-between border-b border-ink-100 p-4">
+            <p className="text-sm font-medium text-ink-900">Clearance requests</p>
+            <Tabs value={reqFilter} onChange={setReqFilter} tabs={[
+              { value: "Pending", label: "Pending" }, { value: "Approved", label: "Approved" },
+              { value: "Rejected", label: "Rejected" }, { value: "all", label: "All" },
+            ]} />
+          </div>
+          {filteredReqs.length ? (
+            <ul className="divide-y divide-ink-100">
+              {filteredReqs.map((r) => {
+                const st = r.student || {};
+                const full = students.find((s) => s._id === st._id);
+                return (
+                  <li key={r._id} className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="flex min-w-0 items-start gap-3.5">
+                      <Avatar name={`${st.firstname} ${st.lastname}`} size={40} />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-medium text-ink-900">{st.firstname} {st.lastname}</p>
+                          <StatusBadge status={r.status} />
+                        </div>
+                        <p className="text-xs text-ink-500">{st.rollNumber} · Sem {st.semester} · Sec {st.section} · requested {timeAgo(r.createdAt)}</p>
+                        {r.message && <p className="mt-2 flex max-w-xl items-start gap-1.5 text-sm text-ink-600"><MessageSquareQuote size={14} className="mt-0.5 shrink-0 text-ink-400" />{r.message}</p>}
+                        {r.status !== "Pending" && r.hodRemark && <p className="mt-1 text-xs text-ink-500">Remark: {r.hodRemark}</p>}
+                        {r.certificateNo && <p className="mt-1 flex items-center gap-1 text-xs text-ink-500"><Stamp size={12} />Certificate {r.certificateNo} · {formatDate(r.reviewedAt)}</p>}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {full && <Button size="sm" variant="ghost" icon={Eye} onClick={() => setDetail(full)}>Details</Button>}
+                      {r.status === "Pending" && <>
+                        <Button size="sm" variant="danger" icon={X} onClick={() => { setReject(r); setRemark(""); }}>Reject</Button>
+                        <Button size="sm" variant="success" icon={Check} loading={acting === r._id + "Approved"} onClick={() => decide(r, "Approved")}>Approve</Button>
+                      </>}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <EmptyState icon={Inbox} title={reqFilter === "Pending" ? "You're all caught up" : "Nothing here"}
+              description={reqFilter === "Pending" ? "New clearance requests from your department will show up here." : "No requests match this filter."} />
+          )}
+        </div>
+      ) : (
+        <div className="card mt-4 overflow-hidden">
+          <div className="flex flex-col gap-3 border-b border-ink-100 p-4 sm:flex-row sm:items-center">
+            <div className="relative w-full sm:w-72">
+              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
+              <input className="input h-9 py-0 pl-9" placeholder="Search name or roll no." value={query} onChange={(e) => setQuery(e.target.value)} />
             </div>
-          ) : getFilteredStudents().length > 0 ? (
+            <Select name="sem" className="sm:w-44 [&_select]:h-9 [&_select]:py-0" value={semester} onChange={(e) => setSemester(e.target.value)}
+              options={[{ value: "", label: "All semesters" }, ...SEMESTERS.map((s) => ({ value: String(s), label: `Semester ${s}` }))]} />
+          </div>
+          {filteredStudents.length ? (
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse">
-                <thead>
-                  <tr className="bg-blue-50">
-                    <th className="border-b p-4 text-left text-blue-800">Student Name</th>
-                    <th className="border-b p-4 text-left text-blue-800">Roll Number</th>
-                    <th className="border-b p-4 text-left text-blue-800">Branch</th>
-                    <th className="border-b p-4 text-left text-blue-800">Semester</th>
-                    <th className="border-b p-4 text-left text-blue-800">Status</th>
-                    <th className="border-b p-4 text-left text-blue-800">Last Updated</th>
-                    <th className="border-b p-4 text-left text-blue-800">Actions</th>
+              <table className="w-full min-w-[760px]">
+                <thead className="bg-ink-50/70">
+                  <tr>
+                    <th className="table-head">Student</th><th className="table-head">Class</th>
+                    <th className="table-head w-56">Progress</th><th className="table-head">Status</th><th className="table-head text-right"> </th>
                   </tr>
                 </thead>
-                <tbody>
-                  {getFilteredStudents().map((student) => (
-                    <tr 
-                      key={student._id} 
-                      className="hover:bg-blue-50 transition duration-150 ease-in-out"
-                    >
-                      <td className="border-b p-4">
-                        <button 
-                          onClick={() => openStudentProfile(student)}
-                          className="text-blue-600 hover:underline"
-                        >
-                          {student.firstname} {student.lastname}
-                        </button>
+                <tbody className="divide-y divide-ink-100">
+                  {filteredStudents.map((s) => (
+                    <tr key={s._id} className="transition hover:bg-ink-50/50">
+                      <td className="table-cell">
+                        <div className="flex items-center gap-3">
+                          <Avatar name={`${s.firstname} ${s.lastname}`} size={32} />
+                          <div><p className="font-medium text-ink-900">{s.firstname} {s.lastname}</p><p className="text-xs text-ink-500">{s.rollNumber}</p></div>
+                        </div>
                       </td>
-                      <td className="border-b p-4">{student.rollNumber}</td>
-                      <td className="border-b p-4">{student.branch}</td>
-                      <td className="border-b p-4">Sem {student.semester}, Sec {student.section}</td>
-                      <td className="border-b p-4">
-                        <span 
-                          className={`
-                            px-2 
-                            py-1 
-                            rounded-full 
-                            text-xs 
-                            font-semibold
-                            ${student.hodStatus === 'Approved' ? 'bg-green-200 text-green-800' : 
-                              student.hodStatus === 'Rejected' ? 'bg-red-200 text-red-800' :
-                              student.hodStatus === 'Ready for Approval' ? 'bg-blue-200 text-blue-800' :
-                              'bg-yellow-200 text-yellow-800'}
-                          `}
-                        >
-                          {student.hodStatus}
-                        </span>
+                      <td className="table-cell">Sem {s.semester} · {s.section}</td>
+                      <td className="table-cell">
+                        <div className="flex items-center gap-3"><Progress value={s.summary.progress} /><span className="w-9 text-right text-xs tabular-nums text-ink-500">{s.summary.progress}%</span></div>
                       </td>
-                      <td className="border-b p-4">{student.submissionDate}</td>
-                      <td className="border-b p-4">
-                        {student.hodStatus === 'Ready for Approval' && (
-                          <div className="flex space-x-2">
-                            <button
-                              onClick={() => handleStatusChange(student._id, 'Approved')}
-                              className="
-                                bg-green-500 
-                                text-white 
-                                px-3 
-                                py-1 
-                                rounded 
-                                text-sm 
-                                transition
-                                transform
-                                hover:scale-105
-                              "
-                            >
-                              Approve
-                            </button>
-                            <button
-                              onClick={() => handleStatusChange(student._id, 'Rejected')}
-                              className="
-                                bg-red-500 
-                                text-white 
-                                px-3 
-                                py-1 
-                                rounded 
-                                text-sm 
-                                transition
-                                transform
-                                hover:scale-105
-                              "
-                            >
-                              Reject
-                            </button>
-                          </div>
-                        )}
-                        <button
-                          onClick={() => openStudentProfile(student)}
-                          className="
-                            bg-blue-500 
-                            text-white 
-                            px-3 
-                            py-1 
-                            rounded 
-                            text-sm 
-                            transition
-                            transform
-                            hover:scale-105
-                            mt-1
-                          "
-                        >
-                          View Details
-                        </button>
-                      </td>
+                      <td className="table-cell"><StatusBadge status={clearanceLabel(s)} /></td>
+                      <td className="table-cell text-right"><Button size="xs" variant="secondary" onClick={() => setDetail(s)}>View</Button></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center h-64">
-              <svg className="w-16 h-16 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M12 20a8 8 0 100-16 8 8 0 000 16z"></path>
-              </svg>
-              <p className="text-gray-500 mt-4">No students found matching the selected filter.</p>
-            </div>
+            <EmptyState icon={students.length ? SearchX : UserPlus} title={students.length ? "No matching students" : "No students yet"}
+              description={students.length ? "Try a different search or semester." : `Students who register under ${hod.department} will appear here.`} />
           )}
         </div>
-      </div>
-
-      {selectedStudent && (
-        <StudentProfileModal 
-          student={selectedStudent} 
-          onClose={closeStudentProfile} 
-        />
       )}
-    </div>
-  );
-};
 
-export default HodApproval;
+      <StudentDetail student={detail} onClose={() => setDetail(null)} onIssue={issue} issuing={acting === "issue" + detail?._id} />
+
+      <Modal open={!!reject} onClose={() => setReject(null)} size="sm" title="Reject clearance request"
+        description="The student will see this remark on their dashboard."
+        footer={<><Button variant="secondary" onClick={() => setReject(null)}>Cancel</Button>
+          <Button variant="danger-solid" disabled={!remark.trim()} loading={acting === reject?._id + "Rejected"} onClick={() => decide(reject, "Rejected", remark)}>Reject request</Button></>}>
+        <Textarea label="Remark" name="remark" autoFocus placeholder="e.g. Library book not returned" value={remark} onChange={(e) => setRemark(e.target.value)} />
+        <div className="mt-3"><Badge tone="neutral" dot={false}>{reject?.student?.firstname} {reject?.student?.lastname} · {reject?.student?.rollNumber}</Badge></div>
+      </Modal>
+    </AppPage>
+  );
+}

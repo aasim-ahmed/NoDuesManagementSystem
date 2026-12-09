@@ -1,430 +1,230 @@
-import React, { useState, useEffect } from 'react';
-import axios from 'axios';
-import { useSelector } from 'react-redux'; // ✅ import
+import { useEffect, useMemo, useState } from "react";
+import { Check, X, Search, Users, CheckCircle2, Clock, XCircle, Settings2, CheckCheck, BookOpen, BookMarked, RotateCcw, SearchX, UserPlus } from "lucide-react";
+import { toast } from "react-toastify";
+import AppPage from "../Layout/AppPage";
+import { Button, PageHeader, StatCard, EmptyState, PageLoader, Avatar, Modal, Tabs } from "../ui";
+import api, { errorMessage } from "../../lib/api";
+import { useSession } from "../../lib/session";
+import { ITEMS, formatDate } from "../../lib/constants";
 
+const classKey = (r) => `${r.subject}|${r.semester}|${String(r.section).toUpperCase()}`;
 
-const FacultyApproval = () => {
-  const [submissions, setSubmissions] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [subjects, setSubjects] = useState([]);
-  const [selectedSubject, setSelectedSubject] = useState('');
-  const [facultyData, setFacultyData] = useState(null);
-  const baseUrl = useSelector((state) => state.api.baseUrl); // ✅ get baseUrl from Redux
-  
+function ItemToggle({ value, onChange, busy, label }) {
+  const btn = (target, Icon, active, activeCls) => (
+    <button type="button" disabled={busy} onClick={() => onChange(value === target ? "Pending" : target)}
+      title={value === target ? "Reset to pending" : target === "Approved" ? "Approve" : "Reject"}
+      aria-label={value === target ? `Reset ${label} to pending` : `${target === "Approved" ? "Approve" : "Reject"} ${label}`}
+      aria-pressed={value === target}
+      className={`flex h-7 w-7 items-center justify-center rounded-md transition disabled:opacity-50 ${active ? activeCls : "text-ink-400 hover:bg-ink-100 hover:text-ink-700"}`}>
+      <Icon size={14} strokeWidth={2.5} />
+    </button>
+  );
+  return (
+    <div className="inline-flex items-center gap-0.5 rounded-lg border border-ink-200 bg-white p-0.5">
+      {btn("Approved", Check, value === "Approved", "bg-brand-600 text-white")}
+      {btn("Rejected", X, value === "Rejected", "bg-red-600 text-white")}
+    </div>
+  );
+}
+
+export default function FacultyApproval() {
+  const session = useSession();
+  const id = session?.user?._id;
+  const [rows, setRows] = useState([]);
+  const [classes, setClasses] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [active, setActive] = useState("");
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [busy, setBusy] = useState({});
+  const [confirmBulk, setConfirmBulk] = useState(false);
+  const [bulkLoading, setBulkLoading] = useState(false);
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setIsLoading(true);
-        
-        const facultyDataString = localStorage.getItem("facultyData");
-        // Fix: Parse the JSON data and ensure it's an array
-        const facultyData = JSON.parse(facultyDataString);
-        setFacultyData(facultyData);
-        
-        // Fix: Check if facultyData is an array, otherwise use an empty array
-        const facultyArray = Array.isArray(facultyData) ? facultyData : [facultyData];
-        
-        // 2. Fetch student list from API
-        const response = await axios.get(`${baseUrl}Student/getList`);
-        const studentList = response.data;
-        
-        // 3. Extract subjects taught by the faculty
-        const subjectsSet = new Set();
-        const eligibleCombinations = new Set();
-        
-        facultyArray.forEach(faculty => {
-          if (faculty.teachingDetails && Array.isArray(faculty.teachingDetails)) {
-            faculty.teachingDetails.forEach(detail => {
-              if (detail.semester && detail.section) {
-                // Store as a string like "3-A" for semester 3, section A
-                eligibleCombinations.add(`${detail.semester}-${detail.section}`);
-                
-                // Add subject to the set
-                if (detail.subject) {
-                  subjectsSet.add(detail.subject);
-                }
-              }
-            });
-          }
-        });
-        
-        // Convert set to array and set state
-        const subjectsArray = Array.from(subjectsSet);
-        setSubjects(subjectsArray);
-        // Set the first subject as default selected subject if available
-        if (subjectsArray.length > 0) {
-          setSelectedSubject(subjectsArray[0]);
-        }
-        
-        // 4. Filter students by semester-section match
-        const filteredStudents = studentList.filter(student => {
-          // Only include students where semester-section matches faculty's assigned classes
-          return eligibleCombinations.has(`${student.semester}-${student.section}`);
-        });
-        
-        // 5. Map students to all matching subjects taught by the faculty
-        const transformedData = [];
-        
-        filteredStudents.forEach(student => {
-          // Find all subjects that this faculty teaches to this student's semester-section
-          const studentSubjects = [];
-          
-          facultyArray.forEach(faculty => {
-            if (faculty.teachingDetails && Array.isArray(faculty.teachingDetails)) {
-              faculty.teachingDetails.forEach(detail => {
-                if (detail.semester === student.semester && 
-                    detail.section === student.section && 
-                    detail.subject) {
-                  studentSubjects.push(detail.subject);
-                }
-              });
-            }
-          });
-          
-          // Create an entry for each subject
-          studentSubjects.forEach(subject => {
-            const submissionId = `${student._id}-${subject}`;
-            
-            // Create the base submission object
-            const submissionObj = {
-              id: submissionId,
-              studentId: student._id,
-              studentName: `${student.firstname} ${student.lastname}`,
-              rollNumber: student.rollNumber,
-              semester: student.semester, 
-              section: student.section,
-              subject: subject,
-              submissionDate: student.submissionDate || new Date().toLocaleDateString(),
-              assignment: {
-                status: 'Pending',
-                activeButton: null
-              },
-              labManual: {
-                status: 'Pending',
-                activeButton: null
-              },
-              presentation: {
-                status: 'Pending',
-                activeButton: null
-              }
-            };
-            
-            // Check if we have saved status data in localStorage
-            const savedStatusKey = `submission_${submissionId}`;
-            const savedStatus = localStorage.getItem(savedStatusKey);
-            
-            if (savedStatus) {
-              const parsedStatus = JSON.parse(savedStatus);
-              
-              // Update the submission with saved status data
-              if (parsedStatus.assignment) {
-                submissionObj.assignment = parsedStatus.assignment;
-              }
-              if (parsedStatus.labManual) {
-                submissionObj.labManual = parsedStatus.labManual;
-              }
-              if (parsedStatus.presentation) {
-                submissionObj.presentation = parsedStatus.presentation;
-              }
-            }
-            
-            transformedData.push(submissionObj);
-          });
-        });
-        
-        setSubmissions(transformedData);
-      } catch (error) {
-        console.error("Error fetching or filtering submissions:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
+    if (!id) return;
+    api.get(`Faculty/${id}/students`)
+      .then(({ data }) => {
+        setRows(data.rows);
+        const uniq = [];
+        const seen = new Set();
+        data.classes.forEach((c) => { const k = classKey(c); if (!seen.has(k)) { seen.add(k); uniq.push({ ...c, key: k }); } });
+        setClasses(uniq);
+        setActive((a) => a || uniq[0]?.key || "");
+      })
+      .catch((err) => toast.error(errorMessage(err, "Could not load students")))
+      .finally(() => setLoading(false));
+  }, [id]);
 
-    fetchData();
-  }, []);
-
-  const handleStatusChange = async (submissionId, type, newStatus, buttonType) => {
-    // Update the local state first
-    const updatedSubmissions = submissions.map(submission =>
-      submission.id === submissionId
-        ? {
-            ...submission,
-            [type]: {
-              ...submission[type],
-              status: newStatus,
-              activeButton: buttonType
-            }
-          }
-        : submission
-    );
-
-    setSubmissions(updatedSubmissions);
-
-    // Find the updated submission to save to localStorage and API
-    const updatedSubmission = updatedSubmissions.find(sub => sub.id === submissionId);
-
-    // Save the updated status to localStorage
-    const savedStatusKey = `submission_${submissionId}`;
-    const statusToSave = {
-      assignment: updatedSubmission.assignment,
-      labManual: updatedSubmission.labManual,
-      presentation: updatedSubmission.presentation
-    };
-    localStorage.setItem(savedStatusKey, JSON.stringify(statusToSave));
-
-    // Format data for API
-    const formattedData = {
-      studentId: updatedSubmission.studentId,
-      subject: updatedSubmission.subject,
-      assignment: updatedSubmission.assignment.status,
-      labManual: updatedSubmission.labManual.status,
-      presentation: updatedSubmission.presentation.status
-    };
-
+  const save = async (row, items) => {
+    setBusy((b) => ({ ...b, [row.id]: true }));
+    const prev = row.items;
+    setRows((rs) => rs.map((r) => (r.id === row.id ? { ...r, items } : r)));
     try {
-      const response = await axios.post(`${baseUrl}Student/updateStatus`, formattedData);
-      if (response.data.success) {
-        console.log("Submission status updated successfully!");
-      } else {
-        alert("Failed to update submission status.");
-      }
-    } catch (error) {
-      console.error("Error submitting data:", error);
-      alert("An error occurred while submitting the data.");
+      await api.post("Student/updateStatus", { studentId: row.studentId, subject: row.subject, ...items });
+    } catch (err) {
+      setRows((rs) => rs.map((r) => (r.id === row.id ? { ...r, items: prev } : r)));
+      toast.error(errorMessage(err, "Couldn't save the change"));
+      throw err;
+    } finally {
+      setBusy((b) => ({ ...b, [row.id]: false }));
     }
   };
 
-  const resetActiveButton = (submissionId, type) => {
-    // Update local state
-    const updatedSubmissions = submissions.map(submission => 
-      submission.id === submissionId 
-        ? { 
-            ...submission, 
-            [type]: {
-              ...submission[type],
-              status: 'Pending',
-              activeButton: null
-            }
-          }
-        : submission
-    );
-    
-    setSubmissions(updatedSubmissions);
-    
-    // Find the updated submission to save to localStorage
-    const updatedSubmission = updatedSubmissions.find(sub => sub.id === submissionId);
-    
-    // Save the updated status to localStorage
-    const savedStatusKey = `submission_${submissionId}`;
-    const statusToSave = {
-      assignment: updatedSubmission.assignment,
-      labManual: updatedSubmission.labManual,
-      presentation: updatedSubmission.presentation
+  const classRows = useMemo(() => rows.filter((r) => classKey(r) === active), [rows, active]);
+  const rowState = (r) => {
+    const v = Object.values(r.items);
+    return v.every((x) => x === "Approved") ? "approved" : v.some((x) => x === "Rejected") ? "rejected" : "pending";
+  };
+  const visible = classRows.filter((r) => {
+    const q = query.trim().toLowerCase();
+    const matches = !q || r.studentName.toLowerCase().includes(q) || r.rollNumber.toLowerCase().includes(q);
+    return matches && (filter === "all" || rowState(r) === filter);
+  });
+
+  const counts = useMemo(() => {
+    const all = rows.flatMap((r) => Object.values(r.items));
+    return {
+      students: new Set(rows.map((r) => r.studentId)).size,
+      approved: all.filter((v) => v === "Approved").length,
+      pending: all.filter((v) => v === "Pending").length,
+      rejected: all.filter((v) => v === "Rejected").length,
     };
-    localStorage.setItem(savedStatusKey, JSON.stringify(statusToSave));
-    
-    // Format data for API
-    const formattedData = {
-      studentId: updatedSubmission.studentId,
-      subject: updatedSubmission.subject,
-      assignment: updatedSubmission.assignment.status,
-      labManual: updatedSubmission.labManual.status,
-      presentation: updatedSubmission.presentation.status
-    };
-    
-    // Update status in the backend
-    axios.post(`${baseUrl}Student/updateStatus`, formattedData)
-      .catch(error => {
-        console.error("Error submitting reset data:", error);
-      });
+  }, [rows]);
+
+  const pendingInClass = classRows.filter((r) => Object.values(r.items).some((v) => v === "Pending"));
+  const approveAll = async () => {
+    setBulkLoading(true);
+    let failed = 0;
+    for (const r of pendingInClass) {
+      const items = Object.fromEntries(Object.entries(r.items).map(([k, v]) => [k, v === "Pending" ? "Approved" : v]));
+      try { await save(r, items); } catch { failed += 1; }
+    }
+    setBulkLoading(false);
+    setConfirmBulk(false);
+    if (!failed) toast.success(`Approved pending items for ${pendingInClass.length} students`);
   };
 
- 
-
-  const StatusButtons = ({ submission, type }) => {
-    const currentItem = submission[type] || { status: 'Pending', activeButton: null };
-
-    return (
-      <div className="flex flex-col space-y-2">
-        <div className="h-10">
-          {currentItem.activeButton === null ? (
-            <div className="flex space-x-2">
-              <button
-                onClick={() => handleStatusChange(
-                  submission.id, 
-                  type, 
-                  'Approved', 
-                  'Approve'
-                )}
-                className="
-                  bg-green-500 
-                  text-white 
-                  px-3 
-                  py-1 
-                  rounded 
-                  text-sm 
-                  transition
-                  transform
-                  hover:scale-105
-                "
-              >
-                Approve
-              </button>
-              <button
-                onClick={() => handleStatusChange(
-                  submission.id, 
-                  type, 
-                  'Rejected', 
-                  'Reject'
-                )}
-                className="
-                  bg-red-500 
-                  text-white 
-                  px-3 
-                  py-1 
-                  rounded 
-                  text-sm 
-                  transition
-                  transform
-                  hover:scale-105
-                "
-              >
-                Reject
-              </button>
-            </div>
-          ) : (
-            <div className="flex items-center space-x-2">
-              <span 
-                className={`
-                  px-2 
-                  py-1 
-                  rounded-full 
-                  text-xs 
-                  font-semibold
-                  ${currentItem.status === 'Approved' ? 'bg-green-200 text-green-800' : 
-                    'bg-red-200 text-red-800'}
-                `}
-              >
-                {currentItem.status}
-              </span>
-              <button 
-                onClick={() => resetActiveButton(submission.id, type)}
-                className="text-blue-500 hover:text-blue-700 text-sm"
-              >
-                Reset
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  };
-
-  // Filter submissions based on selected subject
-  const filteredSubmissions = submissions.filter(
-    submission => submission.subject === selectedSubject
-  );
+  if (loading) return <AppPage><PageLoader label="Loading your classes…" /></AppPage>;
+  const current = classes.find((c) => c.key === active);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-blue-100 p-8 pt-20">
-      <div className="container mx-auto bg-white shadow-2xl rounded-2xl overflow-hidden">
-        <div className="bg-gradient-to-r from-blue-600 to-blue-800 text-white p-6 flex justify-between items-center">
-          <div>
-            <h1 className="text-3xl font-bold tracking-wide">
-              Faculty Approval Dashboard
-            </h1>
-            <p className="text-blue-100 mt-2">
-              Review and manage student submissions in your assigned classes
-            </p>
-          </div>
-        
+    <AppPage>
+      <PageHeader eyebrow="Faculty dashboard" title="Student submissions"
+        description="Pick a class, then approve or reject each student's assignment, lab manual and presentation. Changes save instantly."
+        actions={<Button variant="secondary" icon={Settings2} to="/completefacultyprofile">Manage classes</Button>} />
+
+      {!classes.length ? (
+        <div className="card mt-8">
+          <EmptyState icon={BookOpen} title="You haven't added any classes"
+            description="Add the semester, section and subject you teach to see your students here."
+            action={<Button to="/completefacultyprofile">Add classes</Button>} />
         </div>
-        
-        <div className="p-6">
-          <div className="mb-6">
-            <label htmlFor="subject-filter" className="block text-sm font-medium text-gray-700 mb-2">
-              Select Subject:
-            </label>
-            <select
-              id="subject-filter"
-              value={selectedSubject}
-              onChange={(e) => setSelectedSubject(e.target.value)}
-              className="mt-1 block w-full md:w-64 pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md shadow-sm"
-            >
-              {subjects.map((subject) => (
-                <option key={subject} value={subject}>
-                  {subject}
-                </option>
-              ))}
-            </select>
+      ) : (
+        <>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard label="Students" value={counts.students} hint={`across ${classes.length} classes`} icon={Users} />
+            <StatCard label="Approved items" value={counts.approved} icon={CheckCircle2} tone="brand" />
+            <StatCard label="Pending items" value={counts.pending} icon={Clock} tone="amber" />
+            <StatCard label="Rejected items" value={counts.rejected} icon={XCircle} tone="red" />
           </div>
 
-          {isLoading ? (
-            <div className="text-center py-12 text-gray-500">
-              <p>Loading submissions...</p>
+          <div className="mt-8 flex gap-2 overflow-x-auto pb-1">
+            {classes.map((c) => (
+              <button key={c.key} onClick={() => setActive(c.key)}
+                className={`shrink-0 rounded-xl border px-4 py-2.5 text-left transition ${active === c.key ? "border-brand-600 bg-brand-600 text-white" : "border-ink-200 bg-white text-ink-700 hover:border-brand-300"}`}>
+                {(() => {
+                  const rs = rows.filter((r) => classKey(r) === c.key);
+                  const done = rs.filter((r) => Object.values(r.items).every((v) => v === "Approved")).length;
+                  const on = active === c.key;
+                  return (
+                    <>
+                      <p className="flex items-center gap-1.5 text-sm font-medium"><BookMarked size={14} className={on ? "text-brand-400" : "text-ink-400"} />{c.subject}</p>
+                      <p className={`mt-0.5 text-xs ${on ? "text-ink-300" : "text-ink-500"}`}>Sem {c.semester} · Sec {String(c.section).toUpperCase()} · {done}/{rs.length} cleared</p>
+                    </>
+                  );
+                })()}
+              </button>
+            ))}
+          </div>
+
+          <div className="card mt-4 overflow-hidden">
+            <div className="flex flex-col gap-3 border-b border-ink-100 p-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="relative w-full lg:w-72">
+                <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
+                <input className="input h-9 py-0 pl-9" placeholder="Search name or roll no." value={query} onChange={(e) => setQuery(e.target.value)} />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Tabs value={filter} onChange={setFilter} tabs={[
+                  { value: "all", label: "All", count: classRows.length },
+                  { value: "pending", label: "Pending", count: classRows.filter((r) => rowState(r) === "pending").length },
+                  { value: "approved", label: "Cleared", count: classRows.filter((r) => rowState(r) === "approved").length },
+                  { value: "rejected", label: "Rejected", count: classRows.filter((r) => rowState(r) === "rejected").length },
+                ]} />
+                <Button size="sm" variant="secondary" icon={CheckCheck} disabled={!pendingInClass.length} onClick={() => setConfirmBulk(true)}>Approve all pending</Button>
+              </div>
             </div>
-          ) : filteredSubmissions.length > 0 ? (
-            <div className="overflow-x-auto">
-              <h2 className="text-xl font-bold text-blue-800 mb-4 bg-blue-50 p-3 rounded-lg">
-                Subject: {selectedSubject}
-              </h2>
-              <table className="w-full border-collapse">
-                <thead>
-                  <tr className="bg-blue-50">
-                    <th className="border-b p-4 text-left text-blue-800">Student Name</th>
-                    <th className="border-b p-4 text-left text-blue-800">Roll Number</th>
-                    <th className="border-b p-4 text-left text-blue-800">Semester</th>
-                    <th className="border-b p-4 text-left text-blue-800">Section</th>
-                    <th className="border-b p-4 text-left text-blue-800">Assignment</th>
-                    <th className="border-b p-4 text-left text-blue-800">Lab Manual</th>
-                    <th className="border-b p-4 text-left text-blue-800">Presentation</th>
-                    <th className="border-b p-4 text-left text-blue-800">Submission Date</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredSubmissions.map((submission) => (
-                    <tr 
-                      key={submission.id} 
-                      className="hover:bg-blue-50 transition duration-150 ease-in-out"
-                    >
-                      <td className="border-b p-4">{submission.studentName}</td>
-                      <td className="border-b p-4">{submission.rollNumber}</td>
-                      <td className="border-b p-4">{submission.semester}</td>
-                      <td className="border-b p-4">{submission.section}</td>
-                      <td className="border-b p-4">
-                        <StatusButtons 
-                          submission={submission} 
-                          type="assignment" 
-                        />
-                      </td>
-                      <td className="border-b p-4">
-                        <StatusButtons 
-                          submission={submission} 
-                          type="labManual" 
-                        />
-                      </td>
-                      <td className="border-b p-4">
-                        <StatusButtons 
-                          submission={submission} 
-                          type="presentation" 
-                        />
-                      </td>
-                      <td className="border-b p-4">{submission.submissionDate}</td>
+
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-ink-100 bg-ink-50/40 px-4 py-2.5 text-xs text-ink-500">
+              <span className="inline-flex items-center gap-1.5"><span className="flex h-5 w-5 items-center justify-center rounded bg-brand-600 text-white"><Check size={11} strokeWidth={3} /></span>Approved</span>
+              <span className="inline-flex items-center gap-1.5"><span className="flex h-5 w-5 items-center justify-center rounded bg-red-600 text-white"><X size={11} strokeWidth={3} /></span>Rejected</span>
+              <span className="inline-flex items-center gap-1.5"><RotateCcw size={12} />Click a highlighted button again to reset it to pending</span>
+              <span className="ml-auto">Students are notified of every change</span>
+            </div>
+            {visible.length ? (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[720px]">
+                  <thead className="bg-ink-50/70">
+                    <tr>
+                      <th className="table-head">Student</th>
+                      {ITEMS.map((it) => <th key={it.key} className="table-head"><span className="inline-flex items-center gap-1.5"><it.icon size={13} />{it.label}</span></th>)}
+                      <th className="table-head">Updated</th>
+                      <th className="table-head text-right">Quick</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="text-center py-12 text-gray-500">
-              <p>No student submissions found for the selected subject.</p>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-};
+                  </thead>
+                  <tbody className="divide-y divide-ink-100">
+                    {visible.map((r) => {
+                      const allApproved = Object.values(r.items).every((v) => v === "Approved");
+                      return (
+                        <tr key={r.id} className="transition hover:bg-ink-50/50">
+                          <td className="table-cell">
+                            <div className="flex items-center gap-3">
+                              <Avatar name={r.studentName} size={32} />
+                              <div>
+                                <p className="font-medium text-ink-900">{r.studentName}</p>
+                                <p className="text-xs text-ink-500">{r.rollNumber}</p>
+                              </div>
+                            </div>
+                          </td>
+                          {ITEMS.map((it) => (
+                            <td key={it.key} className="table-cell">
+                              <ItemToggle value={r.items[it.key]} busy={busy[r.id]} label={`${it.label.toLowerCase()} for ${r.studentName}`}
+                                onChange={(v) => save(r, { ...r.items, [it.key]: v }).catch(() => {})} />
+                            </td>
+                          ))}
+                          <td className="table-cell text-xs text-ink-500">{formatDate(r.updatedAt)}</td>
+                          <td className="table-cell text-right">
+                            <Button size="xs" variant={allApproved ? "ghost" : "secondary"} disabled={busy[r.id]}
+                              onClick={() => save(r, Object.fromEntries(ITEMS.map((i) => [i.key, allApproved ? "Pending" : "Approved"]))).catch(() => {})}>
+                              {allApproved ? "Reset" : "Approve all"}
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <EmptyState icon={classRows.length ? SearchX : UserPlus} title={classRows.length ? "No matching students" : "No students in this class yet"}
+                description={classRows.length ? "Try a different search or filter." : `Students registered in semester ${current?.semester}, section ${current?.section} will appear here.`} />
+            )}
+          </div>
+        </>
+      )}
 
-export default FacultyApproval;
+      <Modal open={confirmBulk} onClose={() => setConfirmBulk(false)} size="sm" title="Approve all pending?"
+        description={`Every pending item for ${pendingInClass.length} students in ${current?.subject} will be marked approved. Rejected items are left unchanged.`}
+        footer={<><Button variant="secondary" onClick={() => setConfirmBulk(false)}>Cancel</Button><Button variant="success" loading={bulkLoading} onClick={approveAll}>Approve</Button></>} />
+    </AppPage>
+  );
+}

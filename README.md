@@ -1,131 +1,85 @@
-🎓 No Dues Management System
-A modern, role-based web application to automate and manage the No Dues Clearance process in educational institutions. This platform ensures accountability, transparency, and seamless communication between students, faculty, and the Head of Department (HOD).
+# NoDues — No-Dues Clearance Portal
 
-🧩 Key Features
-🔐 Secure Role-Based Access
+A role-based web app that replaces the paper no-dues form. Faculty approve each student's
+assignment, lab manual and presentation per subject; students track progress live and request
+clearance; the HOD approves it and issues a numbered, printable certificate.
 
-Separate login portals for Students, Faculty, and HOD
+## Features
 
-✅ Submission Verification Workflow
+| Role | What they can do |
+| --- | --- |
+| **Student** | Live per-subject status · request clearance once everything is approved · view/print certificate · notifications |
+| **Faculty** | Add the classes they teach · approve/reject each item · per-row and bulk "approve all pending" · search and filter |
+| **HOD** | Department stats · approve or reject requests with remarks · issue clearance directly · per-student breakdown |
+| **Everyone** | Profile, change password, forgot password, delete account, notification inbox |
 
-Students submit status for:
+## Tech stack
 
-Assignments
+- **Frontend:** React 19, Vite, Tailwind CSS, React Router, Axios, React Toastify, Lucide icons
+- **Backend:** Node.js, Express, MongoDB (Mongoose), JWT auth, bcrypt
 
-Lab Manuals
+## Getting started
 
-Presentations
+Requires Node 18+ and a MongoDB instance (local or Atlas).
 
-Faculty members validate individual submissions
+### 1. Backend
 
-📋 Final Approval Process
-
-HOD reviews verified submissions
-
-HOD grants final clearance once all dues are approved
-
-📨 Direct Faculty Notifications
-
-Built-in messaging system to notify faculty of pending approvals
-
-📊 Clean Dashboard Interface
-
-Tailored views for each role
-
-💡 Intuitive and Responsive UI
-
-Built with React and Tailwind CSS for a modern look & feel
-
-🛠️ Tech Stack
-Category	Tools / Libraries
-Frontend	React.js, Tailwind CSS, React Router
-Backend	Node.js, Express.js, MongoDB (planned)
-State Mgmt	Redux Toolkit
-Utilities	Axios, React Toastify
-
-🧪 Sample Login Credentials
-Role	Email	Password
-Student	rahul.sharma@example.com	khankhan
-Faculty	faculty@example.com	khankhan
-HOD	hod@example.com	khankhan
-
-📁 Project Structure
-bash
-Copy
-Edit
-src/
-├── components/       # Reusable UI components (buttons, cards, etc.)
-├── pages/            # Login, dashboards, and role-specific views
-├── redux/            # API config, slices, and store setup
-│   ├── store.js
-│   └── api.js        # Centralized base URL using Redux Toolkit Query
-├── utils/            # Helper functions and constants
-└── App.js            # Main application routes and role routing
-⚙️ Installation & Setup
-Clone the repository
-
-bash
-Copy
-Edit
-git clone https://github.com/aasim-ahmed/NoDuesManagementSystem.git
-cd NoDuesManagementSystem
-Install dependencies
-
-bash
-Copy
-Edit
+```bash
+cd backend
+cp .env.example .env   # then set MONGODB_URI and a long random SECRET_KEY
 npm install
-Configure environment variables
-Create a .env file in the root with:
+npm run dev            # http://localhost:5900
+```
 
-env
-Copy
-Edit
-REACT_APP_BASE_URL=http://localhost:5500
-Run the development server
+### 2. Frontend
 
-bash
-Copy
-Edit
-npm start
-📌 Environment Configuration
-Example .env:
+```bash
+cd frontend
+cp .env.example .env   # VITE_API_URL=http://localhost:5900/
+npm install
+npm run dev            # http://localhost:5173
+```
 
-env
-Copy
-Edit
-REACT_APP_BASE_URL=http://localhost:5500
-Ensure the backend is running on the specified base URL or update as needed.
+## How the workflow fits together
 
-🚀 Future Enhancements
-🔒 OTP / Two-Factor Authentication
+1. Faculty register, then add each **semester + section + subject** they teach.
+2. Students in that semester/section automatically see those subjects on their dashboard.
+3. Faculty mark each item **Approved** or **Rejected**; the student is notified.
+4. When every item is approved, the student **requests clearance**; the department HOD is notified.
+5. The HOD approves (certificate number issued) or rejects with a remark.
 
-🧾 Exportable No Dues Certificates (PDF)
+A student's `branch` is matched to the HOD's `department` (`&` and `and` are treated as the same).
 
-📩 Automated Email Notifications
+## API overview
 
-📁 File Upload for Submission Proofs
+All routes except register/login/resetPassword need `Authorization: Bearer <token>`.
 
-🕵️‍♂️ Admin Role for Department-Wide Monitoring
+| Area | Endpoints |
+| --- | --- |
+| Student | `POST /Student/register`, `/login`, `/resetPassword` · `GET /Student/profile/:id`, `/:id/summary` · `PUT /Student/update/:id`, `/changePassword/:id` · `DELETE /Student/delete/:id` · `GET /Student/getList` (staff) · `POST /Student/updateStatus` (faculty) |
+| Faculty | `POST /Faculty/register`, `/login`, `/resetPassword` · `GET /Faculty/getProfile/:id`, `/list`, `/:id/students`, `/:id/getTeachingDetails` · `PUT /Faculty/update/:id`, `/updatePhoto/:id`, `/changePassword/:id` · `POST /Faculty/:id/addTeachingDetail` · `DELETE /Faculty/:id/deleteTeachingDetail/:detailId`, `/delete/:id` |
+| HOD | `POST /Hod/register`, `/login`, `/resetPassword` · `GET /Hod/profile/:id`, `/:id/students`, `/:id/stats` · `PUT /Hod/update/:id`, `/changePassword/:id` · `DELETE /Hod/delete/:id` |
+| Clearance | `POST /Clearance` (student) · `GET /Clearance/mine` · `GET /Clearance/department` (HOD) · `PUT /Clearance/:id/decision` · `POST /Clearance/issue/:studentId` · `GET /Clearance/:id` |
+| Notifications | `GET /Notifications`, `/Notifications/unread` · `PUT /Notifications/readAll`, `/:id/read` · `DELETE /Notifications/:id` |
 
-🤝 Contributing
-Contributions, issues, and feature requests are welcome!
-If you'd like to contribute:
+## Project structure
 
-Fork the repository
+```
+backend/
+  controller/   student, faculty, hod, clearance, notification
+  models/       Student, Faculty, Hod, Clearance, Notification
+  routes/       one router per area, protected with requireAuth()
+  middleware/   JWT auth + ownership checks
+  utils/        auth helpers, dues summary, department matching
+frontend/src/
+  Components/ui/      design system (Button, Input, Badge, Modal, …)
+  Components/Layout/  Navbar, Footer, AuthLayout
+  Components/Auth/    Login, Register, ForgotPassword, faculty profile setup
+  Components/Pages/   dashboards, profile, settings, notifications, certificate
+  lib/                api client, session helpers, constants
+```
 
-Create your feature branch (git checkout -b feature/your-feature)
+## Contact
 
-Commit your changes (git commit -m 'Add some feature')
-
-Push to the branch (git push origin feature/your-feature)
-
-Open a Pull Request
-
-📝 License
-This project is licensed under the MIT License.
-See the LICENSE file for details.
-
-📬 Contact
 For any queries or suggestions, feel free to reach out:
 📧 theaasim22@gmail.com

@@ -21,7 +21,11 @@ const FacultySchema = new mongoose.Schema({
     address: { type: String },
     photo: { type: String },
     teachingDetails:{ type:[TeachingDetailSchema] , default: [] }
-}, { timestamps: true });
+}, {
+    timestamps: true,
+    toJSON: { flattenMaps: true, transform: (_doc, ret) => { delete ret.password; return ret; } },
+    toObject: { flattenMaps: true },
+});
 
 const Faculty = mongoose.model("Faculty", FacultySchema);
 export default Faculty;
